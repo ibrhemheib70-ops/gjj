@@ -1,0 +1,530 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import React, { useState, useEffect } from 'react';
+import { 
+  LayoutGrid, 
+  Settings, 
+  Server, 
+  FileCode, 
+  ChevronDown, 
+  Check, 
+  X, 
+  Copy, 
+  RefreshCw, 
+  Zap,
+  User,
+  Shield,
+  Trash2,
+  Save,
+  RotateCcw,
+  ExternalLink,
+  DollarSign,
+  Briefcase
+} from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+
+// --- Types ---
+
+type Section = 'Farming' | 'General' | 'Server' | 'Config';
+
+type JobType = 'Shelf Stocker' | 'Cook' | 'Janitor' | 'Swiper' | 'Fishing';
+
+interface AppState {
+  handCash: number;
+  bankCash: number;
+  cashAmount: number;
+  autoDeposit: boolean;
+  selectedJob: JobType;
+  autoFarm: boolean;
+  // Job specific
+  skillet: string;
+  buySkillet: boolean;
+  paddleMode: string;
+  mop: string;
+  buyMop: boolean;
+  rod: string;
+  bait: string;
+  baitQuantity: number;
+  fishAmount: number;
+  afkChecker: boolean;
+  vehicleType: string;
+  hackTool: string;
+  hackToolQuantity: number;
+  // General
+  hideName: boolean;
+  antiKill: boolean;
+  antiRagdoll: boolean;
+  autoRespawn: boolean;
+}
+
+// --- Components ---
+
+const Toggle = ({ active, onToggle }: { active: boolean; onToggle: () => void }) => (
+  <button
+    onClick={onToggle}
+    className={`relative w-10 h-5 rounded-full transition-colors duration-200 focus:outline-none ${
+      active ? 'bg-green-500' : 'bg-zinc-700'
+    }`}
+  >
+    <motion.div
+      animate={{ x: active ? 20 : 2 }}
+      className="absolute top-1 w-3 h-3 bg-white rounded-full shadow-sm"
+      transition={{ type: 'spring', stiffness: 500, damping: 30 }}
+    />
+  </button>
+);
+
+const Dropdown = <T extends string>({ 
+  label, 
+  options, 
+  selected, 
+  onSelect 
+}: { 
+  label: string; 
+  options: T[]; 
+  selected: T; 
+  onSelect: (val: T) => void 
+}) => {
+  const [isOpen, setIsOpen] = useState(false);
+
+  return (
+    <div className="relative w-full">
+      <p className="text-[10px] text-zinc-500 uppercase font-bold mb-1 ml-1">{label}</p>
+      <button
+        onClick={() => setIsOpen(!isOpen)}
+        className="w-full flex items-center justify-between px-3 py-2 bg-zinc-800/50 border border-zinc-700/50 rounded-lg text-sm text-zinc-200 hover:bg-zinc-800 transition-colors"
+      >
+        <span>{selected}</span>
+        <ChevronDown className={`w-4 h-4 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+      </button>
+      <AnimatePresence>
+        {isOpen && (
+          <motion.div
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            className="absolute z-50 w-full mt-1 bg-zinc-900 border border-zinc-700 rounded-lg shadow-xl overflow-hidden"
+          >
+            {options.map((opt) => (
+              <button
+                key={opt}
+                onClick={() => {
+                  onSelect(opt);
+                  setIsOpen(false);
+                }}
+                className="w-full text-left px-3 py-2 text-sm text-zinc-300 hover:bg-zinc-800 transition-colors flex items-center justify-between"
+              >
+                {opt}
+                {selected === opt && <Check className="w-3 h-3 text-green-500" />}
+              </button>
+            ))}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+};
+
+const Input = ({ 
+  label, 
+  value, 
+  onChange, 
+  type = "text",
+  placeholder 
+}: { 
+  label: string; 
+  value: string | number; 
+  onChange: (val: string) => void;
+  type?: string;
+  placeholder?: string;
+}) => (
+  <div className="w-full">
+    <p className="text-[10px] text-zinc-500 uppercase font-bold mb-1 ml-1">{label}</p>
+    <input
+      type={type}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      placeholder={placeholder}
+      className="w-full px-3 py-2 bg-zinc-800/50 border border-zinc-700/50 rounded-lg text-sm text-zinc-200 focus:outline-none focus:border-green-500/50 transition-colors"
+    />
+  </div>
+);
+
+const SettingRow = ({ label, description, active, onToggle }: { label: string; description?: string; active: boolean; onToggle: () => void }) => (
+  <div className="flex items-center justify-between py-2">
+    <div>
+      <p className="text-sm text-zinc-200 font-medium">{label}</p>
+      {description && <p className="text-[10px] text-zinc-500">{description}</p>}
+    </div>
+    <Toggle active={active} onToggle={onToggle} />
+  </div>
+);
+
+// --- Main App Component ---
+
+export default function App() {
+  const [activeSection, setActiveSection] = useState<Section>('Farming');
+  const [state, setState] = useState<AppState>({
+    handCash: 202,
+    bankCash: 66584,
+    cashAmount: 200,
+    autoDeposit: true,
+    selectedJob: 'Janitor',
+    autoFarm: false,
+    skillet: 'Smart...',
+    buySkillet: false,
+    paddleMode: 'Nearest',
+    mop: 'Smart...',
+    buyMop: false,
+    rod: 'Smart...',
+    bait: 'Smart...',
+    baitQuantity: 10,
+    fishAmount: 10,
+    afkChecker: true,
+    vehicleType: 'Car',
+    hackTool: 'Smart...',
+    hackToolQuantity: 15,
+    hideName: true,
+    antiKill: true,
+    antiRagdoll: true,
+    autoRespawn: true,
+  });
+
+  const updateState = (key: keyof AppState, value: any) => {
+    setState(prev => ({ ...prev, [key]: value }));
+  };
+
+  const navItems = [
+    { id: 'Farming' as Section, icon: LayoutGrid },
+    { id: 'General' as Section, icon: User },
+    { id: 'Server' as Section, icon: Server },
+    { id: 'Config' as Section, icon: Settings },
+  ];
+
+  return (
+    <div className="min-h-screen bg-[url('https://picsum.photos/seed/roblox/1920/1080?blur=10')] bg-cover bg-center flex items-center justify-center p-4 font-sans selection:bg-green-500/30">
+      {/* Main Container */}
+      <motion.div 
+        initial={{ opacity: 0, scale: 0.95 }}
+        animate={{ opacity: 1, scale: 1 }}
+        className="w-full max-w-[650px] h-[450px] bg-zinc-950/80 backdrop-blur-xl rounded-2xl border border-zinc-800/50 shadow-2xl flex overflow-hidden relative"
+      >
+        {/* Sidebar */}
+        <div className="w-16 bg-zinc-900/50 border-right border-zinc-800/50 flex flex-col items-center py-6 gap-6">
+          <div className="w-10 h-10 bg-zinc-800 rounded-xl flex items-center justify-center mb-4">
+            <FileCode className="w-6 h-6 text-green-500" />
+          </div>
+          
+          {navItems.map((item) => (
+            <button
+              key={item.id}
+              onClick={() => setActiveSection(item.id)}
+              className={`p-2.5 rounded-xl transition-all duration-200 group relative ${
+                activeSection === item.id 
+                  ? 'bg-green-500/10 text-green-500' 
+                  : 'text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800'
+              }`}
+            >
+              <item.icon className="w-5 h-5" />
+              {activeSection === item.id && (
+                <motion.div 
+                  layoutId="active-nav"
+                  className="absolute -left-1 top-1/2 -translate-y-1/2 w-1 h-6 bg-green-500 rounded-full"
+                />
+              )}
+              {/* Tooltip */}
+              <div className="absolute left-full ml-2 px-2 py-1 bg-zinc-900 text-white text-[10px] rounded opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity whitespace-nowrap z-50">
+                {item.id}
+              </div>
+            </button>
+          ))}
+        </div>
+
+        {/* Content Area */}
+        <div className="flex-1 flex flex-col overflow-hidden">
+          {/* Header */}
+          <div className="h-14 border-b border-zinc-800/50 flex items-center justify-between px-6 bg-zinc-900/20">
+            <div className="flex items-center gap-3">
+              <h1 className="text-sm font-bold text-zinc-100 tracking-tight">HermanosDev | FARM</h1>
+              <div className="flex items-center gap-2 px-2 py-0.5 bg-zinc-800 rounded-full border border-zinc-700/50">
+                <span className="w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse" />
+                <span className="text-[10px] text-zinc-400 font-medium">V1.2 - FREE</span>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <button className="p-1.5 text-zinc-500 hover:text-zinc-300 transition-colors">
+                <Copy className="w-4 h-4" />
+              </button>
+              <button className="p-1.5 text-zinc-500 hover:text-zinc-300 transition-colors">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+
+          {/* Body */}
+          <div className="flex-1 overflow-y-auto p-6 custom-scrollbar">
+            <AnimatePresence mode="wait">
+              {activeSection === 'Farming' && (
+                <motion.div
+                  key="farming"
+                  initial={{ opacity: 0, x: 10 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -10 }}
+                  className="space-y-6"
+                >
+                  {/* Info Cards */}
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="bg-zinc-900/40 p-3 rounded-xl border border-zinc-800/50 flex items-center gap-3">
+                      <div className="w-8 h-8 bg-green-500/10 rounded-lg flex items-center justify-center">
+                        <DollarSign className="w-4 h-4 text-green-500" />
+                      </div>
+                      <div>
+                        <p className="text-[10px] text-zinc-500 uppercase font-bold">Hand</p>
+                        <p className="text-sm text-zinc-100 font-mono">${state.handCash}</p>
+                      </div>
+                    </div>
+                    <div className="bg-zinc-900/40 p-3 rounded-xl border border-zinc-800/50 flex items-center gap-3">
+                      <div className="w-8 h-8 bg-blue-500/10 rounded-lg flex items-center justify-center">
+                        <Briefcase className="w-4 h-4 text-blue-500" />
+                      </div>
+                      <div>
+                        <p className="text-[10px] text-zinc-500 uppercase font-bold">Bank</p>
+                        <p className="text-sm text-zinc-100 font-mono">${state.bankCash}</p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Deposit Section */}
+                  <div className="bg-zinc-900/40 p-4 rounded-xl border border-zinc-800/50 space-y-4">
+                    <div className="flex items-center gap-2 mb-2">
+                      <Zap className="w-3.5 h-3.5 text-yellow-500" />
+                      <h2 className="text-xs font-bold text-zinc-400 uppercase tracking-wider">Deposit</h2>
+                    </div>
+                    <div className="grid grid-cols-2 gap-4 items-end">
+                      <Input 
+                        label="Cash Amount" 
+                        value={state.cashAmount} 
+                        onChange={(v) => updateState('cashAmount', v)}
+                        placeholder="Enter amount..."
+                      />
+                      <div className="pb-2">
+                        <SettingRow 
+                          label="Auto Deposit" 
+                          active={state.autoDeposit} 
+                          onToggle={() => updateState('autoDeposit', !state.autoDeposit)} 
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Jobs Section */}
+                  <div className="bg-zinc-900/40 p-4 rounded-xl border border-zinc-800/50 space-y-4">
+                    <div className="flex items-center gap-2 mb-2">
+                      <LayoutGrid className="w-3.5 h-3.5 text-green-500" />
+                      <h2 className="text-xs font-bold text-zinc-400 uppercase tracking-wider">Jobs</h2>
+                    </div>
+                    <div className="grid grid-cols-2 gap-4 items-end">
+                      <Dropdown 
+                        label="Select Job" 
+                        options={['Shelf Stocker', 'Cook', 'Janitor', 'Swiper', 'Fishing']} 
+                        selected={state.selectedJob} 
+                        onSelect={(v) => updateState('selectedJob', v)} 
+                      />
+                      <div className="pb-2">
+                        <SettingRow 
+                          label="Auto Farm" 
+                          active={state.autoFarm} 
+                          onToggle={() => updateState('autoFarm', !state.autoFarm)} 
+                        />
+                      </div>
+                    </div>
+
+                    {/* Job Specific Settings */}
+                    <div className="pt-4 border-t border-zinc-800/50">
+                      <div className="flex items-center gap-2 mb-4">
+                        <span className="text-[10px] text-zinc-500 uppercase font-bold">{state.selectedJob} Settings</span>
+                      </div>
+                      
+                      <div className="grid grid-cols-2 gap-4">
+                        {state.selectedJob === 'Janitor' && (
+                          <>
+                            <Dropdown 
+                              label="Paddle Mode" 
+                              options={['Nearest', 'Random', 'Smart']} 
+                              selected={state.paddleMode} 
+                              onSelect={(v) => updateState('paddleMode', v)} 
+                            />
+                            <Dropdown 
+                              label="Mop" 
+                              options={['Smart...', 'Basic', 'Pro']} 
+                              selected={state.mop} 
+                              onSelect={(v) => updateState('mop', v)} 
+                            />
+                          </>
+                        )}
+                        {state.selectedJob === 'Cook' && (
+                          <>
+                            <Dropdown 
+                              label="Skillet" 
+                              options={['Smart...', 'Iron', 'Golden']} 
+                              selected={state.skillet} 
+                              onSelect={(v) => updateState('skillet', v)} 
+                            />
+                            <SettingRow label="Buy Skillet" active={state.buySkillet} onToggle={() => updateState('buySkillet', !state.buySkillet)} />
+                          </>
+                        )}
+                        {state.selectedJob === 'Fishing' && (
+                          <>
+                            <Dropdown 
+                              label="Rod" 
+                              options={['Smart...', 'Bamboo', 'Carbon']} 
+                              selected={state.rod} 
+                              onSelect={(v) => updateState('rod', v)} 
+                            />
+                            <Dropdown 
+                              label="Bait" 
+                              options={['Smart...', 'Worm', 'Lure']} 
+                              selected={state.bait} 
+                              onSelect={(v) => updateState('bait', v)} 
+                            />
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </motion.div>
+              )}
+
+              {activeSection === 'General' && (
+                <motion.div
+                  key="general"
+                  initial={{ opacity: 0, x: 10 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -10 }}
+                  className="space-y-4"
+                >
+                  <div className="bg-zinc-900/40 p-4 rounded-xl border border-zinc-800/50 space-y-2">
+                    <SettingRow label="Hide Name" description="Just hide client side." active={state.hideName} onToggle={() => updateState('hideName', !state.hideName)} />
+                    <SettingRow label="Anti Kill" description="Prevent kill when you have been hit." active={state.antiKill} onToggle={() => updateState('antiKill', !state.antiKill)} />
+                    <SettingRow label="Anti Ragdoll" description="Anti stunned when you hit or bumped by car." active={state.antiRagdoll} onToggle={() => updateState('antiRagdoll', !state.antiRagdoll)} />
+                    <SettingRow label="Auto Respawn" description="Automatic respawn when you death." active={state.autoRespawn} onToggle={() => updateState('autoRespawn', !state.autoRespawn)} />
+                  </div>
+                </motion.div>
+              )}
+
+              {activeSection === 'Server' && (
+                <motion.div
+                  key="server"
+                  initial={{ opacity: 0, x: 10 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -10 }}
+                  className="space-y-6"
+                >
+                  <div className="bg-zinc-900/40 p-4 rounded-xl border border-zinc-800/50 space-y-3">
+                    <div className="flex items-center gap-2 mb-2">
+                      <Server className="w-3.5 h-3.5 text-blue-500" />
+                      <h2 className="text-xs font-bold text-zinc-400 uppercase tracking-wider">Server Information</h2>
+                    </div>
+                    <div className="grid grid-cols-2 gap-y-2 text-[11px]">
+                      <span className="text-zinc-500">PlaceID:</span>
+                      <span className="text-zinc-300 font-mono text-right">104715542330896</span>
+                      <span className="text-zinc-500">Players:</span>
+                      <span className="text-zinc-300 font-mono text-right">20 / 20</span>
+                      <span className="text-zinc-500">Ping:</span>
+                      <span className="text-zinc-300 font-mono text-right">139 ms</span>
+                      <span className="text-zinc-500">JobID:</span>
+                      <span className="text-zinc-300 font-mono text-right truncate ml-4">ab8e4485-4459-448f</span>
+                    </div>
+                  </div>
+
+                  <div className="bg-zinc-900/40 p-4 rounded-xl border border-zinc-800/50 space-y-4">
+                    <Input label="JobID" value="" onChange={() => {}} placeholder="Enter JobID to teleport..." />
+                    <div className="grid grid-cols-2 gap-3">
+                      <button className="flex items-center justify-center gap-2 px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold rounded-lg transition-colors">
+                        <Copy className="w-3.5 h-3.5" />
+                        Copy JobId
+                      </button>
+                      <button className="flex items-center justify-center gap-2 px-4 py-2 bg-blue-500/20 hover:bg-blue-500/30 text-blue-400 text-xs font-bold rounded-lg transition-colors border border-blue-500/20">
+                        <ExternalLink className="w-3.5 h-3.5" />
+                        Teleport
+                      </button>
+                    </div>
+                    <button className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold rounded-lg transition-colors">
+                      <RefreshCw className="w-3.5 h-3.5" />
+                      Rejoin in same server
+                    </button>
+                  </div>
+                </motion.div>
+              )}
+
+              {activeSection === 'Config' && (
+                <motion.div
+                  key="config"
+                  initial={{ opacity: 0, x: 10 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -10 }}
+                  className="space-y-4"
+                >
+                  <div className="bg-zinc-900/40 p-4 rounded-xl border border-zinc-800/50 space-y-3">
+                    <button className="w-full flex items-center justify-between px-4 py-3 bg-zinc-800/50 hover:bg-zinc-800 text-zinc-200 text-sm font-medium rounded-xl transition-all border border-zinc-700/30 group">
+                      <div className="flex items-center gap-3">
+                        <Save className="w-4 h-4 text-green-500" />
+                        <span>Save Config</span>
+                      </div>
+                      <span className="text-[10px] text-zinc-500 group-hover:text-zinc-400">Save current config.</span>
+                    </button>
+                    <button className="w-full flex items-center justify-between px-4 py-3 bg-zinc-800/50 hover:bg-zinc-800 text-zinc-200 text-sm font-medium rounded-xl transition-all border border-zinc-700/30 group">
+                      <div className="flex items-center gap-3">
+                        <RotateCcw className="w-4 h-4 text-yellow-500" />
+                        <span>Reset Config</span>
+                      </div>
+                      <span className="text-[10px] text-zinc-500 group-hover:text-zinc-400">Wipe all config.</span>
+                    </button>
+                    <button className="w-full flex items-center justify-between px-4 py-3 bg-red-500/5 hover:bg-red-500/10 text-red-400 text-sm font-medium rounded-xl transition-all border border-red-500/10 group">
+                      <div className="flex items-center gap-3">
+                        <Trash2 className="w-4 h-4 text-red-500" />
+                        <span>Wipe Workspace</span>
+                      </div>
+                      <span className="text-[10px] text-red-500/50 group-hover:text-red-500/70">Delete all files in workspace.</span>
+                    </button>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+
+          {/* Footer Info */}
+          <div className="h-8 px-6 bg-zinc-950/50 border-t border-zinc-800/50 flex items-center justify-between text-[10px] text-zinc-500 font-medium">
+            <div className="flex gap-4">
+              <span>FPS: 60</span>
+              <span>PING: 139ms</span>
+            </div>
+            <div className="flex gap-4">
+              <span>User: HermanosDev</span>
+              <span>Status: Active</span>
+            </div>
+          </div>
+        </div>
+      </motion.div>
+
+      <style>{`
+        .custom-scrollbar::-webkit-scrollbar {
+          width: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+          background: transparent;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+          background: #27272a;
+          border-radius: 10px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+          background: #3f3f46;
+        }
+      `}</style>
+    </div>
+  );
+}
